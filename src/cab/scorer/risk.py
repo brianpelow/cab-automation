@@ -2,16 +2,26 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from cab.models.change import ServiceContext, RiskScore
-from cab.core.config import CABConfig
+from datetime import UTC, datetime
 
+from cab.core.config import CABConfig
+from cab.models.change import RiskScore, ServiceContext
 
 TIER_SCORES = {1: 30, 2: 15, 3: 5}
-CHANGE_TYPE_SCORES = {"new-feature": 20, "dependency-update": 10, "config-change": 15, "hotfix": 25, "standard": 10, "emergency": 25}
+CHANGE_TYPE_SCORES = {
+    "new-feature": 20,
+    "dependency-update": 10,
+    "config-change": 15,
+    "hotfix": 25,
+    "standard": 10,
+    "emergency": 25,
+}
 DEPLOY_WINDOW_SCORES = {
-    "friday-pm": 20, "weekend": 25, "monday-am": 5,
-    "business-hours": 0, "off-hours": 10,
+    "friday-pm": 20,
+    "weekend": 25,
+    "monday-am": 5,
+    "business-hours": 0,
+    "off-hours": 10,
 }
 
 
@@ -32,18 +42,30 @@ def score_change(
     blast = min(len(service.downstream_services) * 8, 25)
     total += blast
     if blast > 0:
-        rationale.append(f"Blast radius ({len(service.downstream_services)} downstream services): +{blast} points")
+        rationale.append(
+            f"Blast radius ({len(service.downstream_services)} downstream services): +{blast} "
+            "points"
+        )
 
     budget_score = 0
     if service.error_budget_remaining < 10:
         budget_score = 25
-        rationale.append(f"Error budget critical ({service.error_budget_remaining:.1f}% remaining): +{budget_score} points")
+        rationale.append(
+            f"Error budget critical ({service.error_budget_remaining:.1f}% remaining): "
+            f"+{budget_score} points"
+        )
     elif service.error_budget_remaining < 25:
         budget_score = 15
-        rationale.append(f"Error budget low ({service.error_budget_remaining:.1f}% remaining): +{budget_score} points")
+        rationale.append(
+            f"Error budget low ({service.error_budget_remaining:.1f}% remaining): "
+            f"+{budget_score} points"
+        )
     elif service.error_budget_remaining < 50:
         budget_score = 5
-        rationale.append(f"Error budget moderate ({service.error_budget_remaining:.1f}% remaining): +{budget_score} points")
+        rationale.append(
+            f"Error budget moderate ({service.error_budget_remaining:.1f}% remaining): "
+            f"+{budget_score} points"
+        )
     total += budget_score
 
     ct_score = CHANGE_TYPE_SCORES.get(change_type, 10)
@@ -59,7 +81,9 @@ def score_change(
     incident_score = min(service.recent_incident_count * 5, 15)
     total += incident_score
     if incident_score > 0:
-        rationale.append(f"Recent incidents ({service.recent_incident_count}): +{incident_score} points")
+        rationale.append(
+            f"Recent incidents ({service.recent_incident_count}): +{incident_score} points"
+        )
 
     size_score = 0
     if diff_lines > 500:
@@ -83,7 +107,7 @@ def score_change(
 
 
 def _get_deploy_window() -> str:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     weekday = now.weekday()
     hour = now.hour
 

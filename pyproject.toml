@@ -46,6 +46,13 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "W", "UP"]
 
+
+[tool.ruff.lint.per-file-ignores]
+# These files hold LLM prompts and report templates as multi-line f-strings.
+# Wrapping their long lines would change the text sent to the model or printed
+# in reports, so line length is waived here and only here.
+"src/cab/generator/package.py" = ["E501"]
+
 [tool.mypy]
 python_version = "3.12"
 strict = true

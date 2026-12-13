@@ -2,7 +2,7 @@
 
 from cab.core.config import CABConfig
 from cab.models.change import ChangeRequest
-from cab.servicenow.client import ServiceNowClient, _mock_submit, _mock_approval_status
+from cab.servicenow.client import ServiceNowClient, _mock_approval_status, _mock_submit
 
 
 def test_mock_submit_returns_ticket() -> None:

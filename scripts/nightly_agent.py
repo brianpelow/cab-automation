@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
@@ -14,9 +14,9 @@ REPO_ROOT = Path(__file__).parent.parent
 
 def run_sample_cabs() -> None:
     from cab.core.config import CABConfig
+    from cab.generator.package import generate_cab_package
     from cab.models.change import ServiceContext
     from cab.scorer.risk import score_change
-    from cab.generator.package import generate_cab_package
 
     config = CABConfig()
 
@@ -39,24 +39,35 @@ def run_sample_cabs() -> None:
         )
         risk = score_change(svc, change_type, diff_lines, config)
         package = generate_cab_package(
-            svc, f"Routine {change_type} deployment of {svc_name}",
-            risk, "production", change_type, config,
+            svc,
+            f"Routine {change_type} deployment of {svc_name}",
+            risk,
+            "production",
+            change_type,
+            config,
         )
-        results.append({
-            "service": svc_name,
-            "risk_score": risk.total,
-            "risk_level": risk.level,
-            "request_id": package.request_id,
-            "change_type": change_type,
-        })
+        results.append(
+            {
+                "service": svc_name,
+                "risk_score": risk.total,
+                "risk_level": risk.level,
+                "request_id": package.request_id,
+                "change_type": change_type,
+            }
+        )
 
     out = REPO_ROOT / "docs" / "nightly-cab-samples.json"
     out.parent.mkdir(exist_ok=True)
-    out.write_text(json.dumps({
-        "generated_at": datetime.now(timezone.utc).isoformat(),
-        "date": date.today().isoformat(),
-        "sample_requests": results,
-    }, indent=2))
+    out.write_text(
+        json.dumps(
+            {
+                "generated_at": datetime.now(UTC).isoformat(),
+                "date": date.today().isoformat(),
+                "sample_requests": results,
+            },
+            indent=2,
+        )
+    )
     print(f"[agent] Generated {len(results)} sample CAB packages")
     for r in results:
         print(f"  {r['service']}: {r['risk_level']} ({r['risk_score']}/100)")

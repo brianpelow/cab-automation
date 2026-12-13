@@ -89,7 +89,7 @@ Write a 2-paragraph executive summary for the CAB review board:
 Be concise, specific, and appropriate for a regulated {config.industry} audience."""
 
         response = client.chat.completions.create(
-            model="meta-llama/llama-3.1-8b-instruct:free",
+            model="openrouter/free",
             max_tokens=400,
             messages=[{"role": "user", "content": prompt}],
         )

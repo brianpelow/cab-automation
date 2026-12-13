@@ -65,7 +65,7 @@ git push
 ## Quick start
 
 ```bash
-pip install cab-automation
+pip install git+https://github.com/brianpelow/cab-automation
 
 cab submit --service payments-api --diff ./changes.diff --env production
 cab status --request-id CHG0012345

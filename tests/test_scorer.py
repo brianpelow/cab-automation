@@ -2,10 +2,12 @@
 
 from cab.core.config import CABConfig
 from cab.models.change import ServiceContext
-from cab.scorer.risk import score_change, _get_deploy_window
+from cab.scorer.risk import _get_deploy_window, score_change
 
 
-def make_service(tier: int = 2, downstream: int = 0, budget: float = 80.0, incidents: int = 0) -> ServiceContext:
+def make_service(
+    tier: int = 2, downstream: int = 0, budget: float = 80.0, incidents: int = 0
+) -> ServiceContext:
     return ServiceContext(
         service_id="SVC-12345",
         service_name="test-service",
@@ -54,7 +56,9 @@ def test_incidents_increase_score() -> None:
 
 def test_score_never_exceeds_100() -> None:
     config = CABConfig()
-    score = score_change(make_service(tier=1, downstream=10, budget=2.0, incidents=5), "emergency", 600, config)
+    score = score_change(
+        make_service(tier=1, downstream=10, budget=2.0, incidents=5), "emergency", 600, config
+    )
     assert score.total <= 100
 
 

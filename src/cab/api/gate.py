@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from pydantic import BaseModel
+
 from cab.core.config import CABConfig
-from cab.models.change import ChangeRequest, ApprovalStatus
+from cab.models.change import ChangeRequest
 from cab.servicenow.client import ServiceNowClient
 
 app = FastAPI(
@@ -65,13 +66,19 @@ def check_deployment_gate(req: GateCheckRequest) -> GateCheckResponse:
         else:
             return GateCheckResponse(
                 allowed=False,
-                reason=f"CAB approval pending (status: {status.status}). Submit: cab submit --service {req.service_name}",
+                reason=(
+                    f"CAB approval pending (status: {status.status}). Submit: cab submit "
+                    f"--service {req.service_name}"
+                ),
                 snow_ticket=req.snow_ticket,
             )
 
     return GateCheckResponse(
         allowed=False,
-        reason=f"No CAB request found for {req.service_name}. Submit: cab submit --service {req.service_name} --env production",
+        reason=(
+            f"No CAB request found for {req.service_name}. Submit: cab submit --service "
+            f"{req.service_name} --env production"
+        ),
     )
 
 
@@ -90,4 +97,5 @@ def list_pending_requests() -> dict:
 
 def run() -> None:
     import uvicorn
+
     uvicorn.run("cab.api.gate:app", host="0.0.0.0", port=8002, reload=False)

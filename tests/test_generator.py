@@ -1,9 +1,9 @@
 """Tests for CAB package generator."""
 
 from cab.core.config import CABConfig
+from cab.generator.package import generate_cab_package
 from cab.models.change import ServiceContext
 from cab.scorer.risk import score_change
-from cab.generator.package import generate_cab_package
 
 
 def make_scenario(tier: int = 2, downstream: list | None = None) -> tuple:
@@ -23,7 +23,9 @@ def make_scenario(tier: int = 2, downstream: list | None = None) -> tuple:
 
 def test_generate_package_returns_request() -> None:
     svc, risk, config = make_scenario()
-    request = generate_cab_package(svc, "Deploy new payments feature", risk, "production", "standard", config)
+    request = generate_cab_package(
+        svc, "Deploy new payments feature", risk, "production", "standard", config
+    )
     assert request.request_id.startswith("CHG")
     assert request.service_name == "payments-api"
     assert request.environment == "production"
@@ -40,7 +42,9 @@ def test_generated_package_has_required_fields() -> None:
 
 
 def test_high_risk_package_has_compliance_notes() -> None:
-    svc, risk, config = make_scenario(tier=1, downstream=["mobile-app", "web-frontend", "reporting"])
+    svc, risk, config = make_scenario(
+        tier=1, downstream=["mobile-app", "web-frontend", "reporting"]
+    )
     request = generate_cab_package(svc, "T1 service change", risk, "production", "standard", config)
     assert "SOX" in request.compliance_notes or "PCI" in request.compliance_notes
 

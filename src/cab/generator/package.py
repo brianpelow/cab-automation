@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
-from cab.models.change import ChangeRequest, ServiceContext, RiskScore
+from datetime import UTC, datetime
+
 from cab.core.config import CABConfig
+from cab.models.change import ChangeRequest, RiskScore, ServiceContext
 
 
 def generate_cab_package(
@@ -40,7 +41,7 @@ def generate_cab_package(
         slo_impact=slo_impact,
         compliance_notes=compliance_notes,
         executive_summary=executive_summary,
-        submitted_at=datetime.now(timezone.utc).isoformat(),
+        submitted_at=datetime.now(UTC).isoformat(),
         status="draft",
     )
 
@@ -64,6 +65,7 @@ def _ai_executive_summary(
 ) -> str:
     try:
         from openai import OpenAI
+
         client = OpenAI(
             base_url="https://openrouter.ai/api/v1",
             api_key=config.openrouter_api_key,
@@ -74,13 +76,13 @@ Service: {service.service_name} (Tier {service.tier})
 Owner: {service.owner}
 Environment: production
 Risk score: {risk.total}/100 ({risk.level})
-Affected downstream services: {', '.join(service.downstream_services) or 'none'}
+Affected downstream services: {", ".join(service.downstream_services) or "none"}
 Error budget remaining: {service.error_budget_remaining:.1f}%
 
 Change summary: {diff_summary}
 
 Risk factors:
-{chr(10).join(f'- {r}' for r in risk.rationale)}
+{chr(10).join(f"- {r}" for r in risk.rationale)}
 
 Write a 2-paragraph executive summary for the CAB review board:
 1. What is changing and why (business context)
@@ -104,7 +106,12 @@ def _template_executive_summary(
     risk: RiskScore,
     config: CABConfig,
 ) -> str:
-    risk_desc = {"low": "minimal", "medium": "moderate", "high": "elevated", "critical": "critical"}.get(risk.level, "moderate")
+    risk_desc = {
+        "low": "minimal",
+        "medium": "moderate",
+        "high": "elevated",
+        "critical": "critical",
+    }.get(risk.level, "moderate")
     return f"""This change request covers a production deployment to {service.service_name} (Tier {service.tier}), owned by {service.owner}. {diff_summary}
 
 The change carries {risk_desc} risk (score: {risk.total}/100). {"Blast radius includes " + str(len(service.downstream_services)) + " downstream service(s): " + ", ".join(service.downstream_services) + "." if service.downstream_services else "No downstream service dependencies identified."} Error budget remaining: {service.error_budget_remaining:.1f}%. {"Immediate rollback capability is available via the deployment pipeline." if risk.total < 70 else "This change requires CAB chair approval given elevated risk score. Rollback plan is documented below."}"""
@@ -121,17 +128,37 @@ def _generate_rollback_plan(service: ServiceContext, change_type: str) -> str:
 
 def _assess_slo_impact(service: ServiceContext, risk: RiskScore) -> str:
     if risk.total >= 70:
-        return f"High risk change. SLO monitoring required for 2 hours post-deployment. Error budget currently at {service.error_budget_remaining:.1f}% — any degradation will trigger deployment freeze."
+        return (
+            "High risk change. SLO monitoring required for 2 hours post-deployment. Error "
+            f"budget currently at {service.error_budget_remaining:.1f}% — any degradation will "
+            "trigger deployment freeze."
+        )
     elif risk.total >= 40:
-        return f"Moderate risk. Monitor SLO dashboards for 30 minutes post-deployment. Error budget: {service.error_budget_remaining:.1f}%."
-    return f"Low risk change. Standard SLO monitoring applies. Error budget: {service.error_budget_remaining:.1f}%."
+        return (
+            "Moderate risk. Monitor SLO dashboards for 30 minutes post-deployment. Error "
+            f"budget: {service.error_budget_remaining:.1f}%."
+        )
+    return (
+        "Low risk change. Standard SLO monitoring applies. Error budget: "
+        f"{service.error_budget_remaining:.1f}%."
+    )
 
 
 def _compliance_notes(service: ServiceContext, risk: RiskScore, config: CABConfig) -> str:
     if config.industry == "fintech":
+        emergency = (
+            "Emergency change documentation required within 24 hours per SOX ITGC CC7.2."
+            if risk.level == "critical"
+            else ""
+        )
+        pci = (
+            "PCI-DSS Requirement 6.3 change management controls apply - "
+            "post-implementation review required within 5 business days."
+            if service.tier == 1
+            else ""
+        )
         return (
-            f"This change must be logged in the ITSM system within 1 hour of deployment per SOX ITGC CC6.1. "
-            f"{'Emergency change documentation required within 24 hours per SOX ITGC CC7.2.' if risk.level == 'critical' else ''} "
-            f"{'PCI-DSS Requirement 6.3 change management controls apply — post-implementation review required within 5 business days.' if service.tier == 1 else ''}"
+            "This change must be logged in the ITSM system within 1 hour of deployment per SOX "
+            f"ITGC CC6.1. {emergency} {pci}"
         )
     return "Change must be logged in ITSM system per operational compliance requirements."

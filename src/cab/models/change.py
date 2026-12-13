@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 from pydantic import BaseModel, Field
-from typing import Optional
-from datetime import datetime, timezone
 
 
 class ServiceContext(BaseModel):
@@ -71,8 +69,16 @@ class RiskScore(BaseModel):
     rationale: list[str] = Field(default_factory=list)
 
     @classmethod
-    def from_total(cls, total: int, rationale: list[str]) -> "RiskScore":
-        level = "critical" if total >= 90 else "high" if total >= 70 else "medium" if total >= 40 else "low"
+    def from_total(cls, total: int, rationale: list[str]) -> RiskScore:
+        level = (
+            "critical"
+            if total >= 90
+            else "high"
+            if total >= 70
+            else "medium"
+            if total >= 40
+            else "low"
+        )
         return cls(total=total, level=level, rationale=rationale)
 
 

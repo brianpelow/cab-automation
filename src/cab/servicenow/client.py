@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
-from cab.models.change import ChangeRequest, ApprovalStatus
+from datetime import UTC, datetime
+
 from cab.core.config import CABConfig
+from cab.models.change import ApprovalStatus, ChangeRequest
 
 
 class ServiceNowClient:
@@ -22,6 +23,7 @@ class ServiceNowClient:
             return _mock_submit(request)
         try:
             import httpx
+
             response = httpx.post(
                 f"{self.base_url}/api/now/table/change_request",
                 headers={
@@ -29,7 +31,10 @@ class ServiceNowClient:
                     "Content-Type": "application/json",
                 },
                 json={
-                    "short_description": f"[{request.risk_level.upper()}] {request.service_name} production deployment",
+                    "short_description": (
+                        f"[{request.risk_level.upper()}] {request.service_name} "
+                        "production deployment"
+                    ),
                     "description": request.executive_summary,
                     "risk": _map_risk_level(request.risk_level),
                     "category": "Software",
@@ -43,7 +48,11 @@ class ServiceNowClient:
                 timeout=self.timeout,
             )
             response.raise_for_status()
-            return response.json().get("result", {}).get("number", f"CHG{uuid.uuid4().int % 9999999:07d}")
+            return (
+                response.json()
+                .get("result", {})
+                .get("number", f"CHG{uuid.uuid4().int % 9999999:07d}")
+            )
         except Exception:
             return _mock_submit(request)
 
@@ -53,10 +62,14 @@ class ServiceNowClient:
             return _mock_approval_status(snow_ticket)
         try:
             import httpx
+
             response = httpx.get(
                 f"{self.base_url}/api/now/table/change_request",
                 headers={"Authorization": f"Bearer {self.token}"},
-                params={"number": snow_ticket, "sysparm_fields": "number,state,approved_by,approval"},
+                params={
+                    "number": snow_ticket,
+                    "sysparm_fields": "number,state,approved_by,approval",
+                },
                 timeout=self.timeout,
             )
             response.raise_for_status()
@@ -79,6 +92,7 @@ class ServiceNowClient:
             return True
         try:
             import httpx
+
             response = httpx.patch(
                 f"{self.base_url}/api/now/table/change_request/{snow_ticket}",
                 headers={"Authorization": f"Bearer {self.token}"},
@@ -95,7 +109,7 @@ def _mock_submit(request: ChangeRequest) -> str:
     print(f"[mock-snow] Submitted change request: {ticket}")
     print(f"  Service: {request.service_name}")
     print(f"  Risk: {request.risk_level} ({request.risk_score}/100)")
-    print(f"  Status: Pending CAB review")
+    print("  Status: Pending CAB review")
     return ticket
 
 
@@ -105,7 +119,7 @@ def _mock_approval_status(snow_ticket: str) -> ApprovalStatus:
         snow_ticket=snow_ticket,
         status="approved",
         approved_by="cab-chair@example.com",
-        approved_at=datetime.now(timezone.utc).isoformat(),
+        approved_at=datetime.now(UTC).isoformat(),
         comments=["Approved by CAB. Standard deployment window applies."],
     )
 
@@ -116,6 +130,10 @@ def _map_risk_level(level: str) -> str:
 
 def _map_snow_state(state: str) -> str:
     return {
-        "-5": "draft", "-4": "submitted", "-3": "submitted",
-        "0": "approved", "1": "approved", "3": "rejected",
+        "-5": "draft",
+        "-4": "submitted",
+        "-3": "submitted",
+        "0": "approved",
+        "1": "approved",
+        "3": "rejected",
     }.get(state, "pending")

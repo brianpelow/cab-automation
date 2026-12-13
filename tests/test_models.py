@@ -1,6 +1,6 @@
 """Tests for change request models."""
 
-from cab.models.change import ChangeRequest, RiskScore, ApprovalStatus, ServiceContext
+from cab.models.change import ApprovalStatus, ChangeRequest, RiskScore, ServiceContext
 
 
 def test_change_request_defaults() -> None:

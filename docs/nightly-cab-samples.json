@@ -1,26 +1,26 @@
 {
-  "generated_at": "2026-12-16T13:14:00.005300+00:00",
-  "date": "2026-12-16",
+  "generated_at": "2026-12-17T08:07:51.178706+00:00",
+  "date": "2026-12-17",
   "sample_requests": [
     {
       "service": "payments-api",
-      "risk_score": 79,
+      "risk_score": 89,
       "risk_level": "high",
-      "request_id": "CHG7993207",
+      "request_id": "CHG5707425",
       "change_type": "standard"
     },
     {
       "service": "fx-rate-service",
-      "risk_score": 56,
+      "risk_score": 66,
       "risk_level": "medium",
-      "request_id": "CHG8000874",
+      "request_id": "CHG2039582",
       "change_type": "dependency-update"
     },
     {
       "service": "notification-service",
-      "risk_score": 43,
+      "risk_score": 53,
       "risk_level": "medium",
-      "request_id": "CHG7269881",
+      "request_id": "CHG4789844",
       "change_type": "new-feature"
     }
   ]

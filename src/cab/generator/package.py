@@ -16,6 +16,7 @@ def generate_cab_package(
     environment: str,
     change_type: str,
     config: CABConfig,
+    test_evidence: str = "",
 ) -> ChangeRequest:
     """Generate a complete CAB change request package."""
     request_id = f"CHG{uuid.uuid4().int % 9999999:07d}"
@@ -37,7 +38,7 @@ def generate_cab_package(
         blast_radius=len(service.downstream_services),
         affected_services=service.downstream_services,
         rollback_plan=rollback_plan,
-        test_evidence="CI pipeline passed. All unit, integration, and security scans green.",
+        test_evidence=test_evidence or "Not provided. Attach CI results before CAB review.",
         slo_impact=slo_impact,
         compliance_notes=compliance_notes,
         executive_summary=executive_summary,
@@ -95,7 +96,9 @@ Be concise, specific, and appropriate for a regulated {config.industry} audience
             max_tokens=400,
             messages=[{"role": "user", "content": prompt}],
         )
-        return response.choices[0].message.content
+        return response.choices[0].message.content or _template_executive_summary(
+            service, diff_summary, risk, config
+        )
     except Exception:
         return _template_executive_summary(service, diff_summary, risk, config)
 
@@ -147,18 +150,18 @@ def _assess_slo_impact(service: ServiceContext, risk: RiskScore) -> str:
 def _compliance_notes(service: ServiceContext, risk: RiskScore, config: CABConfig) -> str:
     if config.industry == "fintech":
         emergency = (
-            "Emergency change documentation required within 24 hours per SOX ITGC CC7.2."
+            "Emergency change: complete the documentation within 24 hours (illustrative policy)."
             if risk.level == "critical"
             else ""
         )
         pci = (
-            "PCI-DSS Requirement 6.3 change management controls apply - "
-            "post-implementation review required within 5 business days."
+            "PCI DSS v4.0.1 Requirement 6.5.1 (change control) applies if this system is in "
+            "the cardholder data environment."
             if service.tier == 1
             else ""
         )
         return (
-            "This change must be logged in the ITSM system within 1 hour of deployment per SOX "
-            f"ITGC CC6.1. {emergency} {pci}"
-        )
+            "Record this change in the ITSM system. Change records support SOX ITGC change "
+            f"management testing and SOC 2 CC8.1. {emergency} {pci}"
+        ).strip()
     return "Change must be logged in ITSM system per operational compliance requirements."

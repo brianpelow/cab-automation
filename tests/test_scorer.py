@@ -71,3 +71,21 @@ def test_score_has_rationale() -> None:
 def test_get_deploy_window_returns_string() -> None:
     window = _get_deploy_window()
     assert window in ("friday-pm", "weekend", "monday-am", "business-hours", "off-hours")
+
+
+def test_same_inputs_same_score() -> None:
+    from datetime import UTC, datetime
+
+    svc = ServiceContext(service_name="payments-api", tier=1)
+    config = CABConfig()
+    tuesday = datetime(2026, 1, 6, 14, 0, tzinfo=UTC)
+    saturday = datetime(2026, 1, 10, 14, 0, tzinfo=UTC)
+    first = score_change(svc, "standard", 10, config, now=tuesday)
+    assert first == score_change(svc, "standard", 10, config, now=tuesday)
+    assert score_change(svc, "standard", 10, config, now=saturday).total == first.total + 25
+
+
+def test_service_number_is_stable_across_processes() -> None:
+    from cab.models.change import service_number
+
+    assert service_number("payments-api") == 8947

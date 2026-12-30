@@ -30,6 +30,7 @@ def score_change(
     change_type: str,
     diff_lines: int,
     config: CABConfig,
+    now: datetime | None = None,
 ) -> RiskScore:
     """Compute a risk score 0-100 for a proposed change."""
     rationale = []
@@ -72,7 +73,7 @@ def score_change(
     total += ct_score
     rationale.append(f"Change type '{change_type}': +{ct_score} points")
 
-    window = _get_deploy_window()
+    window = _get_deploy_window(now)
     window_score = DEPLOY_WINDOW_SCORES.get(window, 0)
     total += window_score
     if window_score > 0:
@@ -106,8 +107,8 @@ def score_change(
     return score
 
 
-def _get_deploy_window() -> str:
-    now = datetime.now(UTC)
+def _get_deploy_window(now: datetime | None = None) -> str:
+    now = now or datetime.now(UTC)
     weekday = now.weekday()
     hour = now.hour
 

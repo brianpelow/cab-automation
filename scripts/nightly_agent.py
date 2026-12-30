@@ -11,11 +11,14 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 REPO_ROOT = Path(__file__).parent.parent
 
+# A fixed Tuesday morning, so the samples change only when the scoring rules do.
+SAMPLE_TIME = datetime(2026, 1, 6, 14, 0, tzinfo=UTC)
+
 
 def run_sample_cabs() -> None:
     from cab.core.config import CABConfig
     from cab.generator.package import generate_cab_package
-    from cab.models.change import ServiceContext
+    from cab.models.change import ServiceContext, service_number
     from cab.scorer.risk import score_change
 
     config = CABConfig()
@@ -29,7 +32,7 @@ def run_sample_cabs() -> None:
     results = []
     for svc_name, tier, downstream, budget, change_type, diff_lines in scenarios:
         svc = ServiceContext(
-            service_id=f"SVC-{hash(svc_name) % 99999:05d}",
+            service_id=f"SVC-{service_number(svc_name):05d}",
             service_name=svc_name,
             owner=f"team-{svc_name.split('-')[0]}@example.com",
             tier=tier,
@@ -37,7 +40,7 @@ def run_sample_cabs() -> None:
             error_budget_remaining=budget,
             recent_incident_count=0,
         )
-        risk = score_change(svc, change_type, diff_lines, config)
+        risk = score_change(svc, change_type, diff_lines, config, now=SAMPLE_TIME)
         package = generate_cab_package(
             svc,
             f"Routine {change_type} deployment of {svc_name}",
@@ -62,6 +65,7 @@ def run_sample_cabs() -> None:
         json.dumps(
             {
                 "generated_at": datetime.now(UTC).isoformat(),
+                "source": "sample",
                 "date": date.today().isoformat(),
                 "sample_requests": results,
             },

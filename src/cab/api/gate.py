@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 from cab.core.config import CABConfig
 from cab.models.change import ChangeRequest
-from cab.servicenow.client import ServiceNowClient
+from cab.servicenow.client import ServiceNowClient, ServiceNowError
 
 app = FastAPI(
     title="CAB Approval Gate",
@@ -17,6 +17,7 @@ app = FastAPI(
 
 config = CABConfig.from_env()
 _requests: dict[str, ChangeRequest] = {}
+PRODUCTION_NAMES = {"production", "prod", "prd", "live"}
 
 
 class GateCheckRequest(BaseModel):
@@ -42,7 +43,7 @@ def health() -> dict:
 @app.post("/gate/check", response_model=GateCheckResponse)
 def check_deployment_gate(req: GateCheckRequest) -> GateCheckResponse:
     """Check if a deployment is approved to proceed."""
-    if req.environment != "production":
+    if req.environment.strip().lower() not in PRODUCTION_NAMES:
         return GateCheckResponse(
             allowed=True,
             reason=f"Non-production environment '{req.environment}' — CAB not required",
@@ -50,11 +51,16 @@ def check_deployment_gate(req: GateCheckRequest) -> GateCheckResponse:
 
     if req.snow_ticket:
         client = ServiceNowClient(config)
-        status = client.get_approval_status(req.snow_ticket)
+        try:
+            status = client.get_approval_status(req.snow_ticket)
+        except ServiceNowError as exc:
+            raise HTTPException(
+                status_code=502, detail=f"Approval could not be read, deployment blocked: {exc}"
+            ) from exc
         if status.status == "approved":
             return GateCheckResponse(
                 allowed=True,
-                reason=f"CAB approved by {status.approved_by}",
+                reason=f"CAB approved (last updated by {status.approved_by or 'unknown'})",
                 snow_ticket=req.snow_ticket,
             )
         elif status.status == "rejected":
@@ -67,8 +73,8 @@ def check_deployment_gate(req: GateCheckRequest) -> GateCheckResponse:
             return GateCheckResponse(
                 allowed=False,
                 reason=(
-                    f"CAB approval pending (status: {status.status}). Submit: cab submit "
-                    f"--service {req.service_name}"
+                    f"No CAB approval on {req.snow_ticket} (status: {status.status}). "
+                    "Deployment is blocked."
                 ),
                 snow_ticket=req.snow_ticket,
             )

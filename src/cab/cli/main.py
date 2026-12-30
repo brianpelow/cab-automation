@@ -11,9 +11,9 @@ from rich.table import Table
 
 from cab.core.config import CABConfig
 from cab.generator.package import generate_cab_package
-from cab.models.change import ServiceContext
+from cab.models.change import ServiceContext, service_number
 from cab.scorer.risk import score_change
-from cab.servicenow.client import ServiceNowClient
+from cab.servicenow.client import ServiceNowClient, ServiceNowError
 
 app = typer.Typer(name="cab", help="Change Advisory Board automation CLI.")
 console = Console()
@@ -22,7 +22,7 @@ console = Console()
 def _mock_service_context(service_name: str) -> ServiceContext:
     """Mock service context for CLI use without live Service Registry."""
     return ServiceContext(
-        service_id=f"SVC-{hash(service_name) % 99999:05d}",
+        service_id=f"SVC-{service_number(service_name):05d}",
         service_name=service_name,
         owner=f"team-{service_name.split('-')[0]}@example.com",
         tier=1 if any(k in service_name for k in ["payment", "auth", "gateway"]) else 2,
@@ -54,9 +54,11 @@ def submit(
         from pathlib import Path
 
         diff_path = Path(diff)
-        if diff_path.exists():
-            diff_content = diff_path.read_text(errors="ignore")
-            diff_lines = len(diff_content.splitlines())
+        if not diff_path.is_file():
+            console.print(f"[red]Diff file not found: {diff}[/red]")
+            raise typer.Exit(2)
+        diff_content = diff_path.read_text(errors="ignore")
+        diff_lines = len(diff_content.splitlines())
 
     diff_summary = summary or diff_content[:500] or f"Production deployment of {service} to {env}"
 
@@ -65,7 +67,11 @@ def submit(
     request = generate_cab_package(svc, diff_summary, risk, env, change_type, config)
 
     snow_client = ServiceNowClient(config)
-    ticket = snow_client.submit_change(request)
+    try:
+        ticket = snow_client.submit_change(request)
+    except ServiceNowError as exc:
+        console.print(f"[red]Not submitted.[/red] {exc}")
+        raise typer.Exit(1) from exc
     request.snow_ticket = ticket
     request.status = "submitted"
 
@@ -115,7 +121,11 @@ def status(
     """Check approval status of a CAB change request."""
     config = CABConfig.from_env()
     client = ServiceNowClient(config)
-    approval = client.get_approval_status(ticket)
+    try:
+        approval = client.get_approval_status(ticket)
+    except ServiceNowError as exc:
+        console.print(f"[red]Approval could not be read. Deployment is blocked.[/red] {exc}")
+        raise typer.Exit(1) from exc
 
     status_color = {"approved": "green", "rejected": "red", "pending": "yellow"}.get(
         approval.status, "white"
@@ -133,7 +143,7 @@ def status(
     )
 
     if approval.status == "approved":
-        console.print("[green]✓ Deployment authorized. Proceed with orbit-platform Step 6.[/green]")
+        console.print("[green]✓ Deployment authorized. Proceed with the deploy stage.[/green]")
     elif approval.status == "rejected":
         console.print(f"[red]✗ Deployment blocked: {approval.rejection_reason}[/red]")
     else:
@@ -156,11 +166,15 @@ def emergency(
     request = generate_cab_package(svc, diff_summary, risk, "production", "emergency", config)
     request.compliance_notes += (
         f" Emergency change linked to incident {incident}. Post-hoc "
-        "documentation required within 24 hours per SOX ITGC CC7.2."
+        "documentation required within 24 hours (illustrative policy)."
     )
 
     snow_client = ServiceNowClient(config)
-    ticket = snow_client.submit_change(request)
+    try:
+        ticket = snow_client.submit_change(request)
+    except ServiceNowError as exc:
+        console.print(f"[red]Not submitted.[/red] {exc}")
+        raise typer.Exit(1) from exc
     request.snow_ticket = ticket
     request.status = "submitted"
 
@@ -172,7 +186,7 @@ def emergency(
             f"Incident: [yellow]{incident}[/yellow]\n"
             f"Risk: [red]{risk.level.upper()} ({risk.total}/100)[/red]\n\n"
             f"[yellow]Post-hoc documentation required within 24 hours.[/yellow]\n"
-            f"[yellow]CAB chair notified automatically.[/yellow]",
+            f"[yellow]Notify the CAB chair; this tool does not page anyone.[/yellow]",
             title=f"Emergency CAB — {service}",
             border_style="red",
         )

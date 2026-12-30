@@ -1,4 +1,4 @@
-﻿# cab-automation
+# cab-automation
 
 > Change Advisory Board automation — AI-generated CAB packages, risk scoring, and deployment gates for regulated financial services.
 
@@ -32,24 +32,23 @@ Manual CAB process in regulated organizations:
 
 ```
 git push
-  -> orbit-platform validates and builds
-  -> cab-automation generates CAB package from git diff + Service Registry
-  -> cab-automation scores risk via OPA policy engine
+  -> image governance pipeline validates and builds
+  -> cab-automation generates a CAB package from the git diff and service context
+  -> cab-automation scores risk from fixed rules
   -> cab-automation submits to ServiceNow
   -> Deployment blocked until CAB approval received
-  -> Full audit trail committed to Git
 ```
 
 ## Components
 
 | Component | Description |
 |-----------|-------------|
-| Risk Scorer | OPA-based risk scoring 1-100 using service tier, blast radius, error budget, time of day |
+| Risk Scorer | Rule-based risk score, 0-100, from service tier, blast radius, error budget, change type, deploy window, incident history and diff size |
 | CAB Package Generator | AI-generated change request with executive summary, rollback plan, SLO impact |
-| ServiceNow Client | Mock ITSM integration — submit, query, approve, reject |
-| Approval Gate | FastAPI deployment gate — blocks production deploy until CAB approved |
-| Emergency Handler | Expedited P0 path with post-hoc documentation and full audit trail |
-| CAB CLI | cab submit, cab status, cab approve, cab emergency |
+| ServiceNow Client | Submits changes and reads approvals through the Table API. Runs on labelled sample data without a token |
+| Approval Gate | FastAPI deployment gate. Fails closed: if approval cannot be read, the deployment is blocked |
+| Emergency Handler | Creates an emergency change linked to an incident ID |
+| CAB CLI | cab submit, cab status, cab emergency |
 
 ## Risk scoring factors
 
@@ -57,7 +56,7 @@ git push
 |--------|--------|-------------|
 | Service tier | High | T1 payment services score higher than T3 internal tools |
 | Blast radius | High | Number of downstream dependent services |
-| Error budget | High | Changes blocked if < 10% budget remaining |
+| Error budget | High | Less remaining budget raises the score |
 | Change type | Medium | New feature vs dependency update vs config change |
 | Deploy time | Medium | Friday deploys score higher than Tuesday morning |
 | Incident history | Medium | Recent incidents increase risk score |
@@ -68,14 +67,20 @@ git push
 pip install git+https://github.com/brianpelow/cab-automation
 
 cab submit --service payments-api --diff ./changes.diff --env production
-cab status --request-id CHG0012345
+cab status --ticket CHG0012345
 cab emergency --service payments-api --incident INC0098765
 ```
 
-## Integration with orbit-platform
+## Modes
 
-cab-automation plugs into Step 6 (DEPLOY) of the orbit-platform control flow.
-The approval gate API is called before any production deployment proceeds.
+| | No `SNOW_TOKEN` | With `SNOW_URL` and `SNOW_TOKEN` |
+|---|---|---|
+| `cab submit` | Returns a `SAMPLE-` ticket | Creates a change request |
+| Approval status | Always `unverified` | Read from the `approval` column |
+| Gate | Never opens for production | Opens only on `approved` |
+| ServiceNow error | Not applicable | Gate returns 502 and blocks |
+
+The CLI uses sample service context (tier, dependencies, error budget). Replace `_mock_service_context` with your registry lookup before relying on a score. `OPENROUTER_API_KEY` is optional and only changes the wording of the executive summary, never the score.
 
 ## Contributing
 

@@ -11,4 +11,4 @@ build/
 .ruff_cache/
 htmlcov/
 .coverage
-uv.lock
+.env.*

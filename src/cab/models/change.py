@@ -2,7 +2,14 @@
 
 from __future__ import annotations
 
+import zlib
+
 from pydantic import BaseModel, Field
+
+
+def service_number(name: str) -> int:
+    """Stable number for a service name. hash() is salted per process, so it is not stable."""
+    return zlib.crc32(name.encode("utf-8")) % 100_000
 
 
 class ServiceContext(BaseModel):

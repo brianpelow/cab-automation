@@ -37,7 +37,7 @@ def test_production_without_ticket_blocked() -> None:
     assert response.json()["allowed"] is False
 
 
-def test_production_with_ticket_approved() -> None:
+def test_sample_mode_never_opens_the_gate() -> None:
     response = client.post(
         "/gate/check",
         json={
@@ -48,7 +48,8 @@ def test_production_with_ticket_approved() -> None:
     )
     assert response.status_code == 200
     data = response.json()
-    assert data["allowed"] is True
+    assert data["allowed"] is False
+    assert "unverified" in data["reason"]
 
 
 def test_list_pending_requests_empty() -> None:

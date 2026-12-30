@@ -14,3 +14,6 @@ updates:
     groups:
       python:
         patterns: ["*"]
+    ignore:
+      # The build backend has a minimum version, not a pin. Raising it brings nothing.
+      - dependency-name: hatchling
